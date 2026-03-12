@@ -1,0 +1,29 @@
+services:
+#  app:
+#    build: .
+#    container_name: app
+#    ports:
+#      - "8080:8080"
+#    depends_on:
+#      - visaApplicationDb
+#    networks:
+#      - db_network
+
+  visaApplicationDb:
+    image: mysql:latest
+    container_name: visaApplicationDb
+    environment:
+      MYSQL_DATABASE: visaApplicationDb
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./docker/visaApplication/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
+    networks:
+      db_network:
+        aliases:
+          - visaApplicationDb
+
+networks:
+  db_network:
+    driver: bridge
