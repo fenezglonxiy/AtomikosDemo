@@ -14,7 +14,7 @@ public class VisaApplication extends AggregateRoot<VisaApplicationId> {
     private final VisaApplicationDate applicationDate;
     private final VisaArrivalDate intendedArrivalDate;
     private final VisaType type;
-    private final VisaApplicationStatus status;
+    private VisaApplicationStatus status;
     private final VisaFeeReceipt feeReceipt;
     private final VisaCountry country;
 
@@ -34,7 +34,7 @@ public class VisaApplication extends AggregateRoot<VisaApplicationId> {
         this.applicationDate = applicationDate;
         this.type = type;
         this.intendedArrivalDate = intendedArrivalDate;
-        this.status = VisaApplicationStatus.SUBMITTED;
+        this.status = VisaApplicationStatus.UNSUBMITTED;
         this.feeReceipt = feeReceipt;
         this.country = country;
     }
@@ -47,6 +47,7 @@ public class VisaApplication extends AggregateRoot<VisaApplicationId> {
     }
 
     public void submit() {
+        status = VisaApplicationStatus.SUBMITTED;
         registerDomainEvent(new SecurityCheckRequiredEvent(this, this));
     }
 }

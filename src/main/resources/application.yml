@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: VisaApplication
+
+  datasource:
+    visa-application:
+      xa-properties:
+        url: jdbc:mysql://localhost:3306/visaApplicationDb
+        user: root
+        password: root
+      xa-data-source-class-name: com.mysql.cj.jdbc.MysqlXADataSource
+      unique-resource-name: xa_visaApplication
+      max-pool-size: 5
+
+    security-check:
+      xa-properties:
+        url: jdbc:mysql://localhost:3307/securityCheckDb
+        user: root
+        password: root
+      xa-data-source-class-name: com.mysql.cj.jdbc.MysqlXADataSource
+      unique-resource-name: xa_securityCheck
+      max-pool-size: 5
+
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+
+  jta:
+    enabled: true
+    atomikos:
+      properties:
+        max-timeout: 300000
+        default-jta-timeout: 60000
+      datasource:
+        borrow-connection-timeout: 30
+        login-timeout: 30
+        maintenance-interval: 60
+        max-idle-time: 60
+        test-query: SELECT 1
+      connectionfactory:
+        local-transaction-mode: false
+        unique-resource-name: xamq
+        xa-connection-factory-class-name:
+          org.apache.activemq.artemis.jms.client.ActiveMQXAConnectionFactory
+
+  artemis:
+    mode: native
+    broker-url: tcp://localhost:61616
+    user: admin
+    password: admin
+
+  jms:
+    destination:
+      security-check:
+        require: security-check.require.queue
+      vis-check:
+        require: vis-check.require.queue
+        result: vis-check.result.queue
+    cache:
+      enabled: true
+      session-cache-size: 10
+
+logging:
+  level:
+    com.atomikos: DEBUG
+    org.springframework.transaction: DEBUG
+    org.hibernate: INFO
+    root: INFO

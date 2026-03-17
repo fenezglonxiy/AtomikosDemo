@@ -1,0 +1,11 @@
+POST http://localhost:8080/api/v1/visa/apply
+Content-type: application/json
+
+{
+  "applicantId": 1,
+  "passportNumber": "XXX123",
+  "intendedArrivalDate": "2026-04-17",
+  "purposeOfVisit": "BUSINESS",
+  "feeReceiptId": 1,
+  "countryCode": "NVR"
+}

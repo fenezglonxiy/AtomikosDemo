@@ -6,6 +6,8 @@ services:
 #      - "8080:8080"
 #    depends_on:
 #      - visaApplicationDb
+#      - securityCheckDb
+#      - artemis
 #    networks:
 #      - db_network
 
@@ -23,6 +25,30 @@ services:
       db_network:
         aliases:
           - visaApplicationDb
+
+  securityCheckDb:
+    image: mysql:latest
+    container_name: securityCheckDb
+    environment:
+      MYSQL_DATABASE: securityCheckDb
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    networks:
+      db_network:
+        aliases:
+            - securityCheckDb
+
+  artemis:
+    image: vromero/activemq-artemis
+    container_name: artemis
+    environment:
+      - ARTEMIS_USERNAME=admin
+      - ARTEMIS_PASSWORD=admin
+    ports:
+      - "8161:8161"  # Web Console
+      - "61616:61616"  # OpenWire
+      - "5445:5445"    # AMQP
 
 networks:
   db_network:

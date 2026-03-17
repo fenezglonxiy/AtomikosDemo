@@ -2,25 +2,19 @@ package com.example.visaapplication.visaApplication.application.service;
 
 import com.example.visaapplication.common.exception.DomainException;
 import com.example.visaapplication.visaApplication.application.dto.VisaApplicationDTO;
-import com.example.visaapplication.visaApplication.application.factory.ApplicantFactory;
-import com.example.visaapplication.visaApplication.application.factory.PassportFactory;
-import com.example.visaapplication.visaApplication.application.factory.VisaApplicationFactory;
-import com.example.visaapplication.visaApplication.application.factory.VisaFeeReceiptFactory;
+import com.example.visaapplication.visaApplication.application.producer.SecurityCheckProducer;
+import com.example.visaapplication.visaApplication.application.storage.ApplicantStorage;
+import com.example.visaapplication.visaApplication.application.storage.PassportStorage;
+import com.example.visaapplication.visaApplication.application.storage.VisaApplicationStorage;
+import com.example.visaapplication.visaApplication.application.storage.VisaFeeReceiptStorage;
+import com.example.visaapplication.visaApplication.domain.factory.VisaApplicationFactory;
 import com.example.visaapplication.visaApplication.domain.model.Applicant;
 import com.example.visaapplication.visaApplication.domain.model.Passport;
 import com.example.visaapplication.visaApplication.domain.model.VisaApplication;
 import com.example.visaapplication.visaApplication.domain.model.VisaFeeReceipt;
-import com.example.visaapplication.visaApplication.infrastructure.entity.ApplicantEntity;
-import com.example.visaapplication.visaApplication.infrastructure.entity.PassportEntity;
-import com.example.visaapplication.visaApplication.infrastructure.entity.PaymentEntity;
-import com.example.visaapplication.visaApplication.infrastructure.entity.VisaApplicationEntity;
-import com.example.visaapplication.visaApplication.infrastructure.mapper.VisaApplicationEntityMapper;
-import com.example.visaapplication.visaApplication.infrastructure.repository.ApplicantEntityRepository;
-import com.example.visaapplication.visaApplication.infrastructure.repository.PassportEntityRepository;
-import com.example.visaapplication.visaApplication.infrastructure.repository.PaymentEntityRepository;
-import com.example.visaapplication.visaApplication.infrastructure.repository.VisaApplicationEntityRepository;
+import com.example.visaapplication.visaApplication.infrastructure.persistence.entity.VisaApplicationPersistenceEntity;
+import com.example.visaapplication.visaApplication.infrastructure.persistence.repository.VisaApplicationPersistenceEntityRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,39 +23,21 @@ import java.time.LocalDate;
 @Service
 @RequiredArgsConstructor
 public class VisaApplicationService {
-    private final ApplicationEventPublisher applicationEventPublisher;
+    private final SecurityCheckProducer securityCheckProducer;
 
-    private final VisaApplicationEntityRepository visaApplicationEntityRepository;
-    private final ApplicantEntityRepository applicantEntityRepository;
-    private final PassportEntityRepository passportEntityRepository;
-    private final PaymentEntityRepository paymentEntityRepository;
+    private final ApplicantStorage applicantStorage;
+    private final PassportStorage passportStorage;
+    private final VisaFeeReceiptStorage visaFeeReceiptStorage;
+    private final VisaApplicationStorage visaApplicationStorage;
 
     @Transactional
     public void processVisaApplication(VisaApplicationDTO visaApplicationDTO)
             throws DomainException {
-        ApplicantEntity applicantEntity =
-                applicantEntityRepository.findById(visaApplicationDTO.applicantId())
-                        .orElseThrow(() -> new DomainException(
-                                String.format("Applicant with id %s doesn't exist",
-                                        visaApplicationDTO.applicantId())
-                        ));
-        Applicant applicant = ApplicantFactory.mapToApplicant(applicantEntity);
-
-        PassportEntity passportEntity =
-                passportEntityRepository.findByNumber(visaApplicationDTO.passportNumber())
-                        .orElseThrow(() -> new DomainException(
-                                String.format("Passport with number %s doesn't exist",
-                                        visaApplicationDTO.passportNumber())
-                        ));
-        Passport passport = PassportFactory.mapToPassport(passportEntity);
-
-        PaymentEntity paymentEntity =
-                paymentEntityRepository.findById(visaApplicationDTO.feeReceiptId())
-                        .orElseThrow(() -> new DomainException(
-                                String.format("Payment with id %s doesn't exist",
-                                        visaApplicationDTO.feeReceiptId())
-                        ));
-        VisaFeeReceipt visaFeeReceipt = VisaFeeReceiptFactory.mapToVisaFeeReceipt(paymentEntity);
+        Applicant applicant = applicantStorage.findById(visaApplicationDTO.applicantId());
+        Passport passport = passportStorage.findByNumber(visaApplicationDTO.passportNumber());
+        VisaFeeReceipt visaFeeReceipt = visaFeeReceiptStorage.findById(
+                visaApplicationDTO.feeReceiptId()
+        );
 
         VisaApplication visaApplication = VisaApplicationFactory.createVisaApplication(
                 applicant, passport, LocalDate.now(), visaApplicationDTO.purposeOfVisit(),
@@ -69,13 +45,13 @@ public class VisaApplicationService {
                 visaApplicationDTO.countryCode()
         );
 
+        VisaApplicationPersistenceEntity visaApplicationPersistenceEntity =
+                visaApplicationStorage.save(visaApplication);
         visaApplication.checkIfValidForSubmission();
         visaApplication.submit();
-        VisaApplicationEntity visaApplicationEntity =
-                VisaApplicationEntityMapper.mapToVisaApplicationEntity(visaApplication);
-        visaApplicationEntityRepository.save(visaApplicationEntity);
-
-        visaApplication.getDomainEvents().forEach(applicationEventPublisher::publishEvent);
-        visaApplication.clearDomainEvents();
+        securityCheckProducer.produceSecurityCheckRequiredEvent(
+                visaApplicationPersistenceEntity.getId(),
+                visaApplication.country().getCode()
+        );
     }
 }
